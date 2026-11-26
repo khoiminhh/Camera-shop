@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520" role="img" aria-label="No image">
+  <rect width="800" height="520" fill="#e8edf3"/>
+  <rect x="210" y="165" width="380" height="220" rx="24" fill="#c7d2df"/>
+  <circle cx="400" cy="275" r="72" fill="#f4f7fb"/>
+  <circle cx="400" cy="275" r="42" fill="#9aa9ba"/>
+  <rect x="285" y="130" width="110" height="55" rx="16" fill="#b4c0cf"/>
+  <text x="400" y="445" text-anchor="middle" font-family="Arial, sans-serif" font-size="30" fill="#667789">Camera Shop</text>
+</svg>

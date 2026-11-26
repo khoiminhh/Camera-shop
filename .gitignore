@@ -1,0 +1,16 @@
+﻿# Local configuration and secrets
+.env
+.env.*
+!.env.example
+/config/database.php
+/config/payment.php
+
+# Runtime data and logs
+/storage/
+/vendor/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
