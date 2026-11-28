@@ -77,7 +77,7 @@ while ($detail = mysqli_fetch_assoc($detail_result)) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($title) ?> #<?= (int) $id ?></title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="../assets/css/shop-modern.css" rel="stylesheet">
+    <link href="../assets/css/shop-modern.css?v=enterprise-2026-4" rel="stylesheet">
     <style>
         body { background: #f4f7fb; }
         .invoice { max-width: 920px; margin: 28px auto; background: #fff; border-radius: 8px; padding: 32px; }

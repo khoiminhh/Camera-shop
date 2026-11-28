@@ -19,16 +19,19 @@ $customer_name = trim($data['customer_name'] ?? $user_info['name'] ?? '');
 $phone = trim($data['phone'] ?? $user_info['phone'] ?? '');
 $address = trim($data['address'] ?? '');
 $payment_method = strtoupper(trim($data['payment_method'] ?? 'COD'));
-$items = [];
-$grand_total = 0;
-
+$payment_method = $payment_method === 'COD' ? 'COD' : '';
+$cart_quantities = [];
 foreach ($data['cart'] as $cart_item) {
     $product_id = (int) ($cart_item['product_id'] ?? $cart_item['id'] ?? 0);
     $qty = (int) ($cart_item['quantity'] ?? $cart_item['qty'] ?? 0);
-
-    if ($product_id <= 0 || $qty <= 0) {
-        continue;
+    if ($product_id > 0 && $qty > 0) {
+        $cart_quantities[$product_id] = ($cart_quantities[$product_id] ?? 0) + $qty;
     }
+}
+$items = [];
+$grand_total = 0;
+
+foreach ($cart_quantities as $product_id => $qty) {
 
     $stmt = mysqli_prepare($conn, 'SELECT id, price, quantity FROM products WHERE id = ? LIMIT 1');
     mysqli_stmt_bind_param($stmt, 'i', $product_id);
@@ -46,9 +49,10 @@ foreach ($data['cart'] as $cart_item) {
     $items[] = ['product_id' => (int) $product['id'], 'quantity' => $qty, 'price' => $price];
 }
 
-if (!$items || $customer_name === '' || $phone === '' || $address === '') {
+if (!$items || $customer_name === '' || $phone === '' || $address === '' || $payment_method !== 'COD') {
     http_response_code(400);
-    echo json_encode(['status' => 'error', 'message' => 'Vui long nhap day du thong tin nhan hang.'], JSON_UNESCAPED_UNICODE);
+    $message = $payment_method === '' ? 'Phuong thuc thanh toan chua duoc ho tro tren mobile.' : 'Vui long nhap day du thong tin nhan hang.';
+    echo json_encode(['status' => 'error', 'message' => $message], JSON_UNESCAPED_UNICODE);
     exit;
 }
 

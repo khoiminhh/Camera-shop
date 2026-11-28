@@ -1,6 +1,7 @@
 <?php
 require_once '../config/database.php';
 require_once '../includes/auth.php';
+require_once '../includes/membership.php';
 require_login();
 
 $stmt = mysqli_prepare(
@@ -13,6 +14,16 @@ $stmt = mysqli_prepare(
 mysqli_stmt_bind_param($stmt, "i", $_SESSION['user_id']);
 mysqli_stmt_execute($stmt);
 $orders_result = mysqli_stmt_get_result($stmt);
+
+$spend_query = mysqli_prepare(
+    $conn,
+    'SELECT total_spend FROM (' . membership_spend_sql() . ') AS member_spending WHERE user_id = ?'
+);
+mysqli_stmt_bind_param($spend_query, 'i', $_SESSION['user_id']);
+mysqli_stmt_execute($spend_query);
+$spend_row = mysqli_fetch_assoc(mysqli_stmt_get_result($spend_query)) ?: ['total_spend' => 0];
+$total_spend = (float) $spend_row['total_spend'];
+$membership = membership_tier($total_spend);
 
 $status_labels = [
     'pending' => 'Chờ xác nhận',
@@ -37,13 +48,16 @@ $status_classes = [
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Đơn hàng của tôi - Camera Shop</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="../assets/css/shop-modern.css" rel="stylesheet">
+    <link href="../assets/css/shop-modern.css?v=enterprise-2026-4" rel="stylesheet">
 </head>
 <body>
 <nav class="navbar navbar-dark bg-dark">
     <div class="container">
         <a class="navbar-brand fw-bold" href="../index.php">CAMERA SHOP</a>
         <div class="d-flex gap-2">
+            <?php if (is_admin()): ?>
+                <a href="../admin/index.php" class="btn btn-primary btn-sm">Quản trị</a>
+            <?php endif; ?>
             <a href="../index.php" class="btn btn-outline-light btn-sm">Mua hàng</a>
             <a href="../cart.php" class="btn btn-outline-light btn-sm">Giỏ hàng</a>
         </div>
@@ -59,6 +73,31 @@ $status_classes = [
         </div>
         <a href="../index.php" class="btn btn-outline-light">Tiếp tục mua</a>
     </div>
+
+    <section class="membership-card mb-4">
+        <div class="membership-card-main">
+            <div class="membership-card-icon">★</div>
+            <div>
+                <div class="membership-kicker">HẠNG THÀNH VIÊN</div>
+                <div class="membership-name <?= e($membership['class']) ?>">Hạng <?= e($membership['name']) ?></div>
+                <p class="membership-note mb-0">Tính từ đơn đã hoàn thành hoặc thanh toán thành công; không tính đơn đã hủy.</p>
+            </div>
+        </div>
+        <div class="membership-card-progress">
+            <div class="membership-spend-label">Tổng chi tiêu hợp lệ <strong><?= money($total_spend) ?></strong></div>
+            <div class="progress membership-progress" role="progressbar" aria-valuenow="<?= (int) $membership['progress'] ?>" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar <?= e($membership['class']) ?>" style="width: <?= (int) $membership['progress'] ?>%"></div>
+            </div>
+            <div class="membership-next-step">
+                <?php if ($membership['next']): ?>
+                    Còn <strong><?= money($membership['next']['minimum'] - $total_spend) ?></strong> để lên hạng <?= e($membership['next']['name']) ?>
+                <?php else: ?>
+                    Bạn đang ở hạng thành viên cao nhất.
+                <?php endif; ?>
+            </div>
+            <div class="membership-scale">Đồng: 0đ · Bạc: 5 triệu · Vàng: 20 triệu · Kim cương: 50 triệu</div>
+        </div>
+    </section>
 
     <?php if (mysqli_num_rows($orders_result) === 0): ?>
         <div class="alert alert-info">Bạn chưa có đơn hàng nào.</div>

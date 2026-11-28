@@ -409,7 +409,7 @@ $status_chart_values = array_map(
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-<link href="../assets/css/shop-modern.css?v=dashboard-banner-2"
+<link href="../assets/css/shop-modern.css?v=enterprise-2026-4"
       rel="stylesheet">
 
 </head>

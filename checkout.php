@@ -2,6 +2,9 @@
 require_once 'config/database.php';
 require_once 'includes/auth.php';
 require_once 'includes/mail.php';
+require_once 'includes/promotions.php';
+
+ensure_order_promotion_columns($conn);
 
 $cart = $_SESSION['cart'] ?? [];
 $items = [];
@@ -41,6 +44,44 @@ foreach ($cart as $product_id => $qty) {
     $items[] = ['product' => $product, 'qty' => $qty, 'total' => $total];
 }
 
+$available_promotions = get_active_promotions($conn);
+$promotion_message = '';
+$promotion_error = '';
+if (isset($_POST['apply_promotion'])) {
+    $requested_promotion_id = (int) ($_POST['promotion_id'] ?? 0);
+    $selected_promotion = null;
+    foreach ($available_promotions as $promotion) {
+        if ((int) $promotion['id'] === $requested_promotion_id) {
+            $selected_promotion = $promotion;
+            break;
+        }
+    }
+
+    if ($selected_promotion) {
+        $_SESSION['applied_promotion_id'] = (int) $selected_promotion['id'];
+        header('Location: checkout.php');
+        exit;
+    }
+    $promotion_error = 'Ưu đãi không còn hiệu lực hoặc không tồn tại.';
+} elseif (isset($_POST['remove_promotion'])) {
+    unset($_SESSION['applied_promotion_id']);
+    header('Location: checkout.php');
+    exit;
+}
+
+$applied_promotion = null;
+foreach ($available_promotions as $promotion) {
+    if ((int) $promotion['id'] === (int) ($_SESSION['applied_promotion_id'] ?? 0)) {
+        $applied_promotion = $promotion;
+        break;
+    }
+}
+if (!$applied_promotion && isset($_SESSION['applied_promotion_id'])) {
+    unset($_SESSION['applied_promotion_id']);
+}
+$discount_amount = $applied_promotion ? promotion_discount_amount($applied_promotion, $grand_total) : 0;
+$order_total = max(0, $grand_total - $discount_amount);
+
 if (isset($_POST['order']) && !$logged_in) {
     header("Location: pages/login.php?redirect=../checkout.php");
     exit;
@@ -52,15 +93,18 @@ if (isset($_POST['order']) && $logged_in && !$error && $items) {
     $address = trim($_POST['address'] ?? '');
     $payment_method = strtoupper(trim($_POST['payment_method'] ?? 'COD'));
 
-    if ($customer_name === '' || $phone === '' || $address === '') {
+    if (!in_array($payment_method, ['COD', 'VNPAY'], true)) {
+        $error = 'Phuong thuc thanh toan khong hop le.';
+    } elseif ($customer_name === '' || $phone === '' || $address === '') {
         $error = "Vui lòng nhập đầy đủ thông tin nhận hàng.";
     } else {
         mysqli_begin_transaction($conn);
 
         try {
             $shipping_address = $customer_name . ' - ' . $address;
-            $stmt = mysqli_prepare($conn, "INSERT INTO orders (user_id, total_price, payment_method, shipping_address, phone) VALUES (?, ?, ?, ?, ?)");
-            mysqli_stmt_bind_param($stmt, "idsss", $_SESSION['user_id'], $grand_total, $payment_method, $shipping_address, $phone);
+            $promotion_name = $applied_promotion['promotion_name'] ?? null;
+            $stmt = mysqli_prepare($conn, "INSERT INTO orders (user_id, total_price, payment_method, shipping_address, phone, promotion_name, discount_amount) VALUES (?, ?, ?, ?, ?, ?, ?)");
+            mysqli_stmt_bind_param($stmt, "idssssd", $_SESSION['user_id'], $order_total, $payment_method, $shipping_address, $phone, $promotion_name, $discount_amount);
             mysqli_stmt_execute($stmt);
             $order_id = mysqli_insert_id($conn);
 
@@ -89,7 +133,8 @@ if (isset($_POST['order']) && $logged_in && !$error && $items) {
             mysqli_stmt_bind_param($stmt, "i", $_SESSION['user_id']);
             mysqli_stmt_execute($stmt);
             $user = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
-            send_order_confirmation($user['email'] ?? '', $customer_name, $order_id, $grand_total);
+            send_order_confirmation($user['email'] ?? '', $customer_name, $order_id, $order_total);
+            unset($_SESSION['applied_promotion_id']);
 
             if ($payment_method === 'VNPAY') {
                 header("Location: payments/gateway.php?order_id={$order_id}&method={$payment_method}");
@@ -112,7 +157,7 @@ if (isset($_POST['order']) && $logged_in && !$error && $items) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Thanh toán - Camera Shop</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="assets/css/shop-modern.css" rel="stylesheet">
+    <link href="assets/css/shop-modern.css?v=enterprise-2026-4" rel="stylesheet">
 </head>
 <body>
 <nav class="navbar navbar-dark bg-dark">
@@ -188,6 +233,42 @@ if (isset($_POST['order']) && $logged_in && !$error && $items) {
         <?php if ($error): ?>
             <div class="alert alert-danger"><?= e($error) ?></div>
         <?php endif; ?>
+        <?php if ($promotion_error): ?>
+            <div class="alert alert-danger"><?= e($promotion_error) ?></div>
+        <?php endif; ?>
+
+        <section class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+                <h5 class="fw-bold mb-1">Ưu đãi của bạn</h5>
+                <p class="text-muted mb-3">Chọn chương trình đang diễn ra để áp dụng cho đơn hàng.</p>
+                <?php if ($applied_promotion): ?>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                        <div>
+                            <strong><?= e($applied_promotion['promotion_name']) ?></strong>
+                            <span class="badge text-bg-success ms-2">Đã áp dụng</span>
+                            <div class="small text-muted">Giảm <?= money($discount_amount) ?></div>
+                        </div>
+                        <form method="POST">
+                            <button type="submit" name="remove_promotion" class="btn btn-outline-danger">Bỏ ưu đãi</button>
+                        </form>
+                    </div>
+                <?php elseif ($available_promotions): ?>
+                    <form method="POST" class="d-flex flex-wrap gap-2">
+                        <select name="promotion_id" class="form-select" style="max-width: 460px" required>
+                            <option value="">Chọn chương trình khuyến mãi</option>
+                            <?php foreach ($available_promotions as $promotion): ?>
+                                <option value="<?= (int) $promotion['id'] ?>">
+                                    <?= e($promotion['promotion_name']) ?> — <?= e($promotion['discount_value']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <button type="submit" name="apply_promotion" class="btn btn-outline-primary">Áp dụng</button>
+                    </form>
+                <?php else: ?>
+                    <div class="text-muted">Hiện chưa có ưu đãi phù hợp đang diễn ra.</div>
+                <?php endif; ?>
+            </div>
+        </section>
 
         <div class="row g-4">
             <div class="col-lg-7">
@@ -232,9 +313,13 @@ if (isset($_POST['order']) && $logged_in && !$error && $items) {
                                 <span><?= money($item['total']) ?></span>
                             </div>
                         <?php endforeach; ?>
+                        <?php if ($discount_amount > 0): ?>
+                            <div class="d-flex justify-content-between pt-3"><span>Tạm tính</span><span><?= money($grand_total) ?></span></div>
+                            <div class="d-flex justify-content-between text-success"><span>Ưu đãi<?= $applied_promotion ? ': ' . e($applied_promotion['promotion_name']) : '' ?></span><span>-<?= money($discount_amount) ?></span></div>
+                        <?php endif; ?>
                         <div class="d-flex justify-content-between fs-5 fw-bold text-danger pt-3">
-                            <span>Tổng tiền</span>
-                            <span><?= money($grand_total) ?></span>
+                            <span>Tổng thanh toán</span>
+                            <span><?= money($order_total) ?></span>
                         </div>
                     </div>
                 </div>

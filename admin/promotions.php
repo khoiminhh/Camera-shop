@@ -215,7 +215,7 @@ $result = mysqli_query(
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
-    <link href="../assets/css/shop-modern.css?v=admin-pages-1" rel="stylesheet">
+    <link href="../assets/css/shop-modern.css?v=enterprise-2026-4" rel="stylesheet">
 
 </head>
 

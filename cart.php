@@ -46,7 +46,7 @@ if ($action === 'clear') {
     exit;
 }
 
-if (isset($_POST['update_cart'])) {
+if (isset($_POST['update_cart']) || isset($_POST['checkout'])) {
     foreach ($_POST['qty'] ?? [] as $product_id => $qty) {
         $product_id = (int) $product_id;
         $qty = max(0, (int) $qty);
@@ -64,7 +64,7 @@ if (isset($_POST['update_cart'])) {
         $_SESSION['cart'][$product_id] = min($qty, (int) $product['quantity']);
     }
 
-    header("Location: cart.php");
+    header(isset($_POST['checkout']) ? "Location: checkout.php" : "Location: cart.php");
     exit;
 }
 
@@ -99,7 +99,7 @@ foreach ($_SESSION['cart'] as $product_id => $qty) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Giỏ hàng - Camera Shop</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="assets/css/shop-modern.css" rel="stylesheet">
+    <link href="assets/css/shop-modern.css?v=enterprise-2026-4" rel="stylesheet">
 </head>
 <body>
 <nav class="navbar navbar-dark bg-dark">
@@ -154,9 +154,12 @@ foreach ($_SESSION['cart'] as $product_id => $qty) {
                             <td>
                                 <input type="number" min="1" max="<?= (int) $product['quantity'] ?>"
                                        name="qty[<?= (int) $product['id'] ?>]"
-                                       value="<?= (int) $item['qty'] ?>" class="form-control">
+                                       value="<?= (int) $item['qty'] ?>"
+                                       data-unit-price="<?= (float) $product['price'] ?>"
+                                       data-line-total="lineTotal<?= (int) $product['id'] ?>"
+                                       class="form-control cart-quantity">
                             </td>
-                            <td><strong><?= money($item['total']) ?></strong></td>
+                            <td><strong id="lineTotal<?= (int) $product['id'] ?>"><?= money($item['total']) ?></strong></td>
                             <td class="text-end">
                                 <a href="cart.php?action=remove&id=<?= (int) $product['id'] ?>" class="btn btn-sm btn-outline-danger">Xóa</a>
                             </td>
@@ -173,9 +176,9 @@ foreach ($_SESSION['cart'] as $product_id => $qty) {
                 </div>
                 <div class="cart-total-panel text-end bg-white border rounded shadow-sm p-3">
                     <div class="text-muted small">Tổng thanh toán</div>
-                    <div class="fs-4 fw-bold text-danger"><?= money($grand_total) ?></div>
+                    <div id="cartGrandTotal" class="fs-4 fw-bold text-danger"><?= money($grand_total) ?></div>
                     <?php if ($logged_in): ?>
-                        <a href="checkout.php" class="btn btn-success mt-2 w-100">Thanh toán</a>
+                        <button type="submit" name="checkout" value="1" class="btn btn-success mt-2 w-100">Thanh toán</button>
                     <?php else: ?>
                         <a href="pages/login.php?redirect=../checkout.php" class="btn btn-success mt-2 w-100">Đăng nhập để thanh toán</a>
                         <a href="pages/register.php?redirect=../checkout.php" class="btn btn-outline-primary mt-2 w-100">Tạo tài khoản mới</a>
@@ -185,5 +188,21 @@ foreach ($_SESSION['cart'] as $product_id => $qty) {
         </form>
     <?php endif; ?>
 </main>
+<script>
+const formatVnd = value => new Intl.NumberFormat('vi-VN').format(value) + ' VND';
+const updateDisplayedCartTotal = () => {
+    let grandTotal = 0;
+    document.querySelectorAll('.cart-quantity').forEach(input => {
+        const quantity = Math.max(1, Number.parseInt(input.value, 10) || 1);
+        const lineTotal = Number(input.dataset.unitPrice) * quantity;
+        grandTotal += lineTotal;
+        const line = document.getElementById(input.dataset.lineTotal);
+        if (line) line.textContent = formatVnd(lineTotal);
+    });
+    const total = document.getElementById('cartGrandTotal');
+    if (total) total.textContent = formatVnd(grandTotal);
+};
+document.querySelectorAll('.cart-quantity').forEach(input => input.addEventListener('input', updateDisplayedCartTotal));
+</script>
 </body>
 </html>

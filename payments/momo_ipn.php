@@ -1,5 +1,5 @@
 <?php
-http_response_code(200);
+http_response_code(503);
 header('Content-Type: application/json; charset=utf-8');
-echo json_encode(['message' => 'MoMo IPN endpoint ready']);
+echo json_encode(['message' => 'MoMo is not configured for this shop.']);
 ?>

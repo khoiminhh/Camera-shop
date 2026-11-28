@@ -105,6 +105,8 @@ CREATE TABLE orders (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT DEFAULT NULL,
     total_price DECIMAL(12, 2) NOT NULL DEFAULT 0,
+    promotion_name VARCHAR(180) DEFAULT NULL,
+    discount_amount DECIMAL(12, 2) NOT NULL DEFAULT 0,
     payment_method VARCHAR(50) DEFAULT NULL,
     order_status ENUM('pending', 'confirmed', 'shipping', 'completed', 'cancelled') DEFAULT 'pending',
     shipping_address TEXT DEFAULT NULL,

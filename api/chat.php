@@ -20,8 +20,13 @@ if ($request_method === 'POST') {
 }
 
 $after_id = (int) ($_GET['after_id'] ?? 0);
-$stmt = mysqli_prepare($conn, "SELECT id, sender_name, message, is_admin, created_at FROM chat_messages WHERE id > ? ORDER BY id ASC LIMIT 50");
-mysqli_stmt_bind_param($stmt, "i", $after_id);
+if (is_admin()) {
+    $stmt = mysqli_prepare($conn, "SELECT id, sender_name, message, is_admin, created_at FROM chat_messages WHERE id > ? ORDER BY id ASC LIMIT 50");
+    mysqli_stmt_bind_param($stmt, "i", $after_id);
+} else {
+    $stmt = mysqli_prepare($conn, "SELECT id, sender_name, message, is_admin, created_at FROM chat_messages WHERE user_id = ? AND id > ? ORDER BY id ASC LIMIT 50");
+    mysqli_stmt_bind_param($stmt, "ii", $_SESSION['user_id'], $after_id);
+}
 mysqli_stmt_execute($stmt);
 $result = mysqli_stmt_get_result($stmt);
 

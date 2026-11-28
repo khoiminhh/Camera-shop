@@ -12,11 +12,18 @@ $logged_in = is_logged_in();
 $promotions = [];
 $promotion_result = mysqli_query(
     $conn,
-    "SELECT promotion_name, promotion_type, discount_value, start_date, end_date, status
+    "SELECT promotion_name, promotion_type, discount_value, start_date, end_date,
+            CASE
+                WHEN start_date > CURRENT_DATE THEN 'upcoming'
+                WHEN start_date IS NULL AND status = 'upcoming' THEN 'upcoming'
+                ELSE 'active'
+            END AS status
      FROM promotions
      WHERE status IN ('active', 'upcoming')
+       AND (end_date IS NULL OR end_date >= CURRENT_DATE)
+       AND (start_date IS NULL OR start_date <= CURRENT_DATE OR status = 'upcoming')
      ORDER BY
-        CASE status WHEN 'active' THEN 0 ELSE 1 END,
+        CASE WHEN start_date IS NOT NULL AND start_date > CURRENT_DATE THEN 1 ELSE 0 END,
         COALESCE(start_date, CURRENT_DATE) ASC,
         id DESC
      LIMIT 3"
@@ -33,7 +40,9 @@ while ($promotion_result && $promotion = mysqli_fetch_assoc($promotion_result)) 
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Camera Shop</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="assets/css/shop-modern.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link href="assets/css/shop-modern.css?v=enterprise-2026-4" rel="stylesheet">
+    <link href="assets/css/storefront-enterprise.css?v=4" rel="stylesheet">
     <style>
         body { background:#eef3f8; }
         .filter-panel {
@@ -115,39 +124,30 @@ while ($promotion_result && $promotion = mysqli_fetch_assoc($promotion_result)) 
     </style>
 </head>
 <body>
-<nav class="navbar navbar-dark bg-dark shadow-sm">
-    <div class="container">
-        <a class="navbar-brand fw-bold d-flex align-items-center" href="index.php"><span class="brand-mark">CS</span>CAMERA SHOP</a>
-        <div class="d-flex gap-2 align-items-center flex-wrap justify-content-end">
-            <?php if (is_admin()): ?>
-                <a href="admin/index.php" class="btn btn-warning btn-sm">Admin</a>
-            <?php endif; ?>
+<div class="store-promo-bar"><div class="container"><span><i class="fa-solid fa-truck-fast"></i> Giao hàng toàn quốc</span><span class="promo-divider">·</span><span>Bảo hành chính hãng đến 24 tháng</span><span class="promo-divider">·</span><span>Tư vấn lắp đặt miễn phí</span></div></div>
+<nav class="navbar navbar-dark bg-dark shadow-sm store-nav">
+    <div class="container store-nav-inner">
+        <a class="navbar-brand fw-bold d-flex align-items-center" href="index.php"><span class="brand-mark"><i class="fa-solid fa-camera"></i></span><span class="brand-wordmark">CAMERA<span>SHOP</span><small>AN TÂM MỌI GÓC NHÌN</small></span></a>
+        <div class="store-nav-links"><a href="#san-pham">Sản phẩm</a><a href="#cam-ket">Dịch vụ</a><?php if (is_admin()): ?><a href="admin/index.php" class="store-admin-link"><i class="fa-solid fa-chart-line"></i> Quản trị</a><?php endif; ?></div>
+        <div class="store-actions">
+            <?php if ($logged_in): ?><a href="pages/orders.php" class="store-icon-link"><i class="fa-regular fa-clipboard"></i><span>Đơn hàng</span></a><?php endif; ?>
+            <a href="cart.php" class="store-icon-link"><i class="fa-solid fa-bag-shopping"></i><span>Giỏ hàng <b id="cartCount"><?= (int) $cart_count ?></b></span></a>
             <?php if ($logged_in): ?>
-                <a href="pages/orders.php" class="btn btn-outline-light btn-sm">Đơn hàng</a>
-            <?php endif; ?>
-            <a href="cart.php" class="btn btn-outline-light btn-sm">
-                Giỏ hàng (<span id="cartCount"><?= (int) $cart_count ?></span>)
-            </a>
-            <?php if ($logged_in): ?>
-                <a href="pages/logout.php" class="btn btn-danger btn-sm">Đăng xuất</a>
-                <span class="text-white small">Xin chào, <?= e($customer_name) ?></span>
+                <a href="<?= is_admin() ? 'admin/index.php' : 'pages/orders.php' ?>" class="store-account-link"><i class="fa-regular fa-user"></i><span><?= e($customer_name) ?></span></a>
+                <a href="pages/logout.php" class="store-logout" title="Đăng xuất"><i class="fa-solid fa-right-from-bracket"></i><span>Đăng xuất</span></a>
             <?php else: ?>
-                <a href="pages/login.php?redirect=../checkout.php" class="btn btn-outline-light btn-sm">Đăng nhập</a>
-                <a href="pages/register.php?redirect=../checkout.php" class="btn btn-primary btn-sm">Tạo tài khoản</a>
+                <a href="pages/login.php?redirect=../checkout.php" class="store-login">Đăng nhập</a>
+                <a href="pages/register.php?redirect=../checkout.php" class="store-register">Tạo tài khoản</a>
             <?php endif; ?>
         </div>
     </div>
 </nav>
 
-<main class="container py-4">
-    <section class="page-hero d-flex flex-wrap justify-content-between align-items-end gap-4">
-        <div>
-            <div class="text-white-50 fw-semibold mb-2">Camera Shop</div>
-            <h1 class="mb-3">Camera an ninh hiện đại cho mọi không gian</h1>
-            <p class="mb-0">Lọc sản phẩm, so sánh nhanh, thêm vào giỏ và theo dõi đơn hàng trong một giao diện gọn gàng.</p>
-        </div>
-        <div id="productStatus" class="badge bg-light text-dark fs-6 px-3 py-2">Đang tải sản phẩm...</div>
-    </section>
+<main>
+    <section class="store-hero"><div class="container store-hero-inner"><div class="store-hero-copy"><div class="eyebrow"><span></span> GIẢI PHÁP AN NINH THÔNG MINH</div><h1>An tâm mỗi ngày,<br><em>vẹn tròn mọi góc nhìn.</em></h1><p>Camera chính hãng, tư vấn đúng nhu cầu và đồng hành tận tâm từ lúc chọn mua đến khi lắp đặt.</p><div class="store-hero-actions"><a href="#san-pham" class="hero-primary">Khám phá sản phẩm <i class="fa-solid fa-arrow-right"></i></a><a href="tel:1900636018" class="hero-phone"><i class="fa-solid fa-phone"></i><span><small>Tư vấn miễn phí</small><b>1900 636 018</b></span></a></div><div class="hero-assurance"><span><i class="fa-solid fa-circle-check"></i> Chính hãng 100%</span><span><i class="fa-solid fa-circle-check"></i> Đổi mới 30 ngày</span></div></div><div class="store-hero-visual"><div class="hero-glow"></div><img src="assets/images/camera-hero-modern.png" alt="Giải pháp camera an ninh hiện đại"><div class="hero-floating-card"><span class="floating-icon"><i class="fa-solid fa-shield-halved"></i></span><span><b>Bảo vệ 24/7</b><small>An toàn trong tầm tay</small></span><i class="fa-solid fa-arrow-up-right-from-square"></i></div><div class="hero-counter"><b>24<span>/7</span></b><small>An tâm kết nối</small></div></div></div></section>
+    <section class="container trust-strip" id="cam-ket"><div><i class="fa-solid fa-certificate"></i><span><b>Sản phẩm chính hãng</b><small>Nguồn gốc rõ ràng</small></span></div><div><i class="fa-solid fa-screwdriver-wrench"></i><span><b>Lắp đặt chuyên nghiệp</b><small>Đội ngũ kỹ thuật tận tâm</small></span></div><div><i class="fa-solid fa-rotate-left"></i><span><b>Đổi trả dễ dàng</b><small>Hỗ trợ trong 30 ngày</small></span></div><div><i class="fa-solid fa-headset"></i><span><b>Hỗ trợ dài lâu</b><small>Luôn sẵn sàng trợ giúp</small></span></div></section>
+    <div class="container store-catalog" id="san-pham"><div class="catalog-heading"><div><div class="eyebrow dark-eyebrow">CHỌN CAMERA PHÙ HỢP</div><h2>Giải pháp cho mọi không gian</h2><p>Tìm nhanh thiết bị an ninh phù hợp với ngôi nhà và doanh nghiệp của bạn.</p></div><div id="productStatus" class="product-status"><span class="status-dot"></span> Đang tải sản phẩm...</div></div>
+    <div class="quick-categories"><button type="button" data-search-term="trong nhà"><span><i class="fa-solid fa-house"></i></span> Camera trong nhà <i class="fa-solid fa-arrow-right"></i></button><button type="button" data-search-term="ngoài trời"><span><i class="fa-solid fa-cloud-sun"></i></span> Camera ngoài trời <i class="fa-solid fa-arrow-right"></i></button><button type="button" data-search-term="wifi"><span><i class="fa-solid fa-wifi"></i></span> Camera Wi-Fi <i class="fa-solid fa-arrow-right"></i></button><button type="button" data-search-term="360"><span><i class="fa-solid fa-rotate"></i></span> Camera 360° <i class="fa-solid fa-arrow-right"></i></button></div>
 
     <?php if ($promotions): ?>
         <section class="row g-3 mb-4">
@@ -233,7 +233,10 @@ while ($promotion_result && $promotion = mysqli_fetch_assoc($promotion_result)) 
 
     <div id="productGrid" class="row g-4"></div>
     <div id="pagination" class="pagination-wrap d-flex justify-content-center mt-4"></div>
+    </div>
 </main>
+
+<footer class="store-footer"><div class="container"><div class="footer-main"><div class="footer-brand"><a class="navbar-brand fw-bold d-flex align-items-center" href="index.php"><span class="brand-mark"><i class="fa-solid fa-camera"></i></span><span class="brand-wordmark">CAMERA<span>SHOP</span><small>AN TÂM MỌI GÓC NHÌN</small></span></a><p>Thiết bị an ninh chính hãng và giải pháp giám sát phù hợp cho gia đình, cửa hàng và doanh nghiệp.</p></div><div><h3>Hỗ trợ khách hàng</h3><a href="pages/orders.php">Theo dõi đơn hàng</a><a href="#cam-ket">Chính sách bảo hành</a><a href="#cam-ket">Hướng dẫn mua hàng</a></div><div><h3>Liên hệ</h3><p><i class="fa-solid fa-phone"></i> 1900 636 018</p><p><i class="fa-solid fa-envelope"></i> hello@camerashop.vn</p><p><i class="fa-solid fa-location-dot"></i> TP. Hồ Chí Minh, Việt Nam</p></div><div class="footer-news"><h3>An tâm kết nối</h3><p>Đội ngũ tư vấn sẵn sàng giúp bạn chọn đúng giải pháp.</p><a href="tel:1900636018">Gọi tư vấn <i class="fa-solid fa-arrow-right"></i></a></div></div><div class="footer-bottom"><span>© <?= date('Y') ?> Camera Shop. Bảo lưu mọi quyền.</span><span>Giải pháp an ninh cho cuộc sống hiện đại</span></div></div></footer>
 
 <section id="compareTray" class="compare-tray">
     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -619,6 +622,13 @@ document.getElementById('clearCompare').addEventListener('click', () => {
     renderCompareTray();
     loadProducts(currentPage);
 });
+
+document.querySelectorAll('[data-search-term]').forEach(button => button.addEventListener('click', () => {
+    document.getElementById('searchInput').value = button.dataset.searchTerm;
+    currentPage = 1;
+    loadProducts(1);
+    document.getElementById('filterForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}));
 
 async function loadChat() {
     const response = await fetch('api/chat.php');

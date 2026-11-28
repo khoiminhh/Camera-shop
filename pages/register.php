@@ -80,7 +80,7 @@ if (isset($_POST['register'])) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Dang ky - Camera Shop</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="../assets/css/shop-modern.css" rel="stylesheet">
+    <link href="../assets/css/shop-modern.css?v=enterprise-2026-4" rel="stylesheet">
     <style>
         body {
             min-height: 100vh;

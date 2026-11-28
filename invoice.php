@@ -51,6 +51,10 @@ $detail_result = mysqli_stmt_get_result($stmt);
 while ($detail = mysqli_fetch_assoc($detail_result)) {
     $details[] = $detail;
 }
+$invoice_subtotal = array_reduce($details, function ($sum, $detail) {
+    return $sum + ((float) $detail['price'] * (int) $detail['quantity']);
+}, 0.0);
+$invoice_discount = (float) ($invoice['discount_amount'] ?? 0);
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -59,7 +63,7 @@ while ($detail = mysqli_fetch_assoc($detail_result)) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Hóa đơn #<?= (int) $order_id ?> - Camera Shop</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="assets/css/shop-modern.css" rel="stylesheet">
+    <link href="assets/css/shop-modern.css?v=enterprise-2026-4" rel="stylesheet">
     <style>
         .invoice { max-width: 920px; margin: 28px auto; background: #fff; border-radius: 8px; padding: 32px; }
         .brand { letter-spacing: .06em; }
@@ -125,7 +129,17 @@ while ($detail = mysqli_fetch_assoc($detail_result)) {
             </tbody>
             <tfoot>
             <tr>
-                <td colspan="3" class="text-end fs-5 fw-bold">Tổng cộng</td>
+                <td colspan="3" class="text-end">Tạm tính</td>
+                <td class="text-end"><?= money($invoice_subtotal) ?></td>
+            </tr>
+            <?php if ($invoice_discount > 0): ?>
+                <tr>
+                    <td colspan="3" class="text-end text-success">Ưu đãi<?= !empty($invoice['promotion_name']) ? ': ' . e($invoice['promotion_name']) : '' ?></td>
+                    <td class="text-end text-success">-<?= money($invoice_discount) ?></td>
+                </tr>
+            <?php endif; ?>
+            <tr>
+                <td colspan="3" class="text-end fs-5 fw-bold">Tổng thanh toán</td>
                 <td class="text-end fs-5 fw-bold text-danger"><?= money($invoice['total_price']) ?></td>
             </tr>
             </tfoot>

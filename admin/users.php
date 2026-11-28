@@ -1,6 +1,7 @@
 <?php
 require_once '../config/database.php';
 require_once '../includes/auth.php';
+require_once '../includes/membership.php';
 require_once 'admin_layout.php';
 require_admin();
 
@@ -129,20 +130,25 @@ if (isset($_POST['delete_user'])) {
 }
 
 $q = trim($_GET['q'] ?? '');
+$spending_join = 'LEFT JOIN (' . membership_spend_sql() . ') AS member_spending ON member_spending.user_id = users.id';
+$user_select = "SELECT users.id, users.fullname, users.email, users.phone, users.address,
+                       users.role, users.status, users.created_at,
+                       COALESCE(member_spending.total_spend, 0) AS total_spend
+                FROM users $spending_join";
+
 if ($q !== '') {
     $like = '%' . $q . '%';
     $stmt = mysqli_prepare(
         $conn,
-        "SELECT id, fullname, email, phone, address, role, status, created_at
-         FROM users
-         WHERE fullname LIKE ? OR email LIKE ? OR phone LIKE ? OR address LIKE ? OR role LIKE ? OR status LIKE ?
-         ORDER BY id DESC"
+        "$user_select
+         WHERE users.fullname LIKE ? OR users.email LIKE ? OR users.phone LIKE ? OR users.address LIKE ? OR users.role LIKE ? OR users.status LIKE ?
+         ORDER BY users.id DESC"
     );
     mysqli_stmt_bind_param($stmt, "ssssss", $like, $like, $like, $like, $like, $like);
     mysqli_stmt_execute($stmt);
     $result = mysqli_stmt_get_result($stmt);
 } else {
-    $result = mysqli_query($conn, "SELECT id, fullname, email, phone, address, role, status, created_at FROM users ORDER BY id DESC");
+    $result = mysqli_query($conn, "$user_select ORDER BY users.id DESC");
 }
 ?>
 <!DOCTYPE html>
@@ -153,7 +159,7 @@ if ($q !== '') {
     <title>Khách hàng</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-    <link href="../assets/css/shop-modern.css?v=admin-pages-1" rel="stylesheet">
+    <link href="../assets/css/shop-modern.css?v=enterprise-2026-4" rel="stylesheet">
 </head>
 <body class="admin-app">
 <?php admin_layout_start('Khách hàng', 'Trang chủ / Khách hàng'); ?>
@@ -206,6 +212,8 @@ if ($q !== '') {
                 <th>Khách hàng</th>
                 <th>Email</th>
                 <th>Số điện thoại</th>
+                <th>Hạng thành viên</th>
+                <th>Tổng chi tiêu</th>
                 <th>Vai trò</th>
                 <th>Trạng thái</th>
                 <th>Ngày tạo</th>
@@ -214,6 +222,7 @@ if ($q !== '') {
             </thead>
             <tbody>
             <?php while ($row = mysqli_fetch_assoc($result)): ?>
+                <?php $member_tier = $row['role'] === 'customer' ? membership_tier($row['total_spend']) : null; ?>
                 <tr>
                     <td>
                         <strong><?= e($row['fullname']) ?></strong>
@@ -221,6 +230,14 @@ if ($q !== '') {
                     </td>
                     <td><?= e($row['email']) ?></td>
                     <td><?= e($row['phone'] ?? '') ?></td>
+                    <td>
+                        <?php if ($member_tier): ?>
+                            <span class="member-tier-badge <?= e($member_tier['class']) ?>"><?= e($member_tier['name']) ?></span>
+                        <?php else: ?>
+                            <span class="text-muted">—</span>
+                        <?php endif; ?>
+                    </td>
+                    <td class="fw-bold text-nowrap"><?= $member_tier ? money($row['total_spend']) : '—' ?></td>
                     <td><span class="admin-pill <?= $row['role'] === 'admin' ? 'warning' : 'neutral' ?>"><?= e($row['role']) ?></span></td>
                     <td><span class="admin-pill <?= $row['status'] === 'active' ? 'success' : 'danger' ?>"><?= e($row['status']) ?></span></td>
                     <td><?= e(date('d/m/Y', strtotime($row['created_at']))) ?></td>
